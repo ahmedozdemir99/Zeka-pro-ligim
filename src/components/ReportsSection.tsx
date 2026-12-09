@@ -3,10 +3,11 @@ import { FileText, Download, Database, RotateCcw, BarChart3, Search } from 'luci
 import { jsPDF } from 'jspdf';
 import { MatchHistoryRecord, AppState } from '../types';
 import { sound } from '../utils/sound';
+import { LEAGUE_BACKUP_MAX, readLeagueBackup } from '../utils/leagueBackup';
 
 interface ReportsSectionProps {
   state: AppState;
-  onRestoreBackup: (jsonState: any) => void;
+  onRestoreBackup: (jsonState: AppState) => void;
 }
 
 export const ReportsSection: React.FC<ReportsSectionProps> = ({ state, onRestoreBackup }) => {
@@ -81,29 +82,27 @@ export const ReportsSection: React.FC<ReportsSectionProps> = ({ state, onRestore
     URL.revokeObjectURL(url);
   };
 
-  const handleRestoreFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handleRestoreFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
     if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = evt => {
-      try {
-        const parsed = JSON.parse(evt.target?.result as string);
-        if (parsed && Array.isArray(parsed.classes)) {
-          if (confirm('Mevcut tüm veriler bu yedek ile değiştirilecek. Onaylıyor musunuz?')) {
-            onRestoreBackup(parsed);
-            sound.playSuccess();
-            alert('Yedek başarıyla geri yüklendi.');
-          }
-        } else {
-          alert('Geçersiz Zekâ Akademisi yedek dosyası.');
-        }
-      } catch {
-        alert('Yedek dosyası ayrıştırılamadı.');
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = '';
+    let backup: AppState;
+    try {
+      if (file.size > LEAGUE_BACKUP_MAX) throw new Error('Yedek dosyası 8 MB sınırını aşıyor.');
+      backup = readLeagueBackup(await file.text());
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Yedek dosyası okunamadı.');
+      return;
+    }
+    if (!confirm(`Yedekte ${backup.classes.length} sınıf, ${backup.matches.length} maç var. Bu cihazda kayıtlı veriler yedekle değiştirilecek. Devam edilsin mi?`)) return;
+    try {
+      onRestoreBackup(backup);
+    } catch {
+      alert('Yedek cihaza kaydedilemedi. Mevcut kayıtlar değiştirilmedi.');
+      return;
+    }
+    sound.playSuccess();
+    alert('Yedek başarıyla geri yüklendi.');
   };
 
   const filteredHistory = state.history.filter(h => {

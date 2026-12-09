@@ -1,3 +1,4 @@
+import { persistLeagueRestore } from './utils/leagueBackup';
 import { formatMatchScore, matchScore } from './utils/matchScore';
 import React, { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { Header } from './components/Header';
@@ -598,7 +599,7 @@ export default function App() {
         {activeSection === 'reports' && (
           <ReportsSection
             state={state}
-            onRestoreBackup={json => setState({ ...defaultState, ...json, teams: Array.isArray(json.teams) ? json.teams : [] })}
+            onRestoreBackup={backup => persistLeagueRestore(localStorage, LS_KEY, backup, setState)}
           />
         )}
       </main>
