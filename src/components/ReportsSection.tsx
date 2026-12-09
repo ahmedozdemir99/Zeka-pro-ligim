@@ -1,3 +1,4 @@
+import { TeacherCloudBackup } from './TeacherCloudBackup';
 import React, { useState } from 'react';
 import { FileText, Download, Database, RotateCcw, BarChart3, Search } from 'lucide-react';
 import { jsPDF } from 'jspdf';
@@ -119,6 +120,7 @@ export const ReportsSection: React.FC<ReportsSectionProps> = ({ state, onRestore
   return (
     <div className="space-y-4">
       {/* Header */}
+      <TeacherCloudBackup state={state} apply={onRestoreBackup} />
       <div className="rounded-3xl bg-gradient-to-r from-[#1a2450] to-[#121938] border border-white/10 p-5 shadow-xl space-y-2">
         <span className="px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-300 font-extrabold text-xs border border-cyan-500/30">
           📊 ÖĞRETMEN MERKEZİ & RAPORLAMA
