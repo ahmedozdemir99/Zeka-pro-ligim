@@ -5,7 +5,7 @@ import { shuffle } from './matchQuestions';
 export async function requestCoach(operation: string, body: object, personalKey?: string) {
   let response: Response;
   try {
-    response = await fetch(personalKey ? '/api/personal-coach' : '/api/ai/' + operation, {
+    response = await fetch(personalKey ? 'https://zeka-koc-api.vercel.app/api/coach' : '/api/ai/' + operation, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(personalKey ? { 'X-Personal-Gemini-Key': personalKey } : {}) },
       body: JSON.stringify(body),
