@@ -54,9 +54,11 @@ return async ({ request }) => {
       responseSchema: { type: 'OBJECT', properties: Object.fromEntries(fields.map(field => [field, { type: 'STRING' }])), required: fields },
     },
   });
+  // Older Pages compatibility dates do not expose a signal on incoming requests.
+  const clientSignal = request.signal;
   async function attempt(i) {
     const deadline = AbortSignal.timeout(timeouts[i]);
-    const signal = AbortSignal.any([request.signal, deadline]);
+    const signal = clientSignal && typeof AbortSignal.any === 'function' ? AbortSignal.any([clientSignal, deadline]) : deadline;
     try {
       signal.throwIfAborted();
       const response = await call(modelBase + models[i] + ':generateContent', {
@@ -67,19 +69,19 @@ return async ({ request }) => {
         void response.body?.cancel().catch(() => {});
         return { status: response.status, data: null };
       }
-      const data = await response.json().catch(error => { if (response.ok || request.signal.aborted) throw error; return null; });
-      request.signal.throwIfAborted();
+      const data = await response.json().catch(error => { if (response.ok || clientSignal?.aborted) throw error; return null; });
+      clientSignal?.throwIfAborted();
       if (response.ok) deadline.throwIfAborted();
       return { status: response.status, data };
     } catch (error) {
-      if (!request.signal.aborted && deadline.aborted) return { status: 504, data: null };
+      if (!clientSignal?.aborted && deadline.aborted) return { status: 504, data: null };
       throw error;
     }
   }
 
   try {
     let result = await attempt(0);
-    if (retryStatuses.has(result.status) && !request.signal.aborted) result = await attempt(1);
+    if (retryStatuses.has(result.status) && !clientSignal?.aborted) result = await attempt(1);
     if (result.status !== 200) {
       const details = result.data?.error?.details;
       if (result.status === 401 || (Array.isArray(details) && details.some(d => d?.reason === 'API_KEY_INVALID')))
