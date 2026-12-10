@@ -14,8 +14,8 @@ export function AICoachModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
   const [gemini, setGemini] = useState<boolean>();
   const [personalMode, setPersonalMode] = useState(false);
   const [apiKey, setApiKey] = useState('');
-  const personalKey = apiKey.trim();
-  const canGenerate = personalMode ? Boolean(personalKey) : gemini === true;
+  const apiKeyInput = useRef<HTMLInputElement>(null);
+  const canGenerate = personalMode ? Boolean(apiKey.trim()) : gemini === true;
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{ question: CoachQuestion; local: boolean }>();
   const [message, setMessage] = useState('');
@@ -61,7 +61,9 @@ export function AICoachModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
     setResult(undefined);
     setMessage('');
     try {
-      if (canGenerate) {
+      const personalKey = (apiKeyInput.current?.value ?? apiKey).trim();
+      const generateWithAi = personalMode ? Boolean(personalKey) : gemini === true;
+      if (generateWithAi) {
         try {
           const question = await requestCoach('generate-question', { grade, topic, difficulty }, personalMode ? personalKey : undefined);
           if (!question?.q || !question?.a || !question?.explanation) throw new Error();
@@ -122,8 +124,8 @@ export function AICoachModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
           </div>
           {personalMode && <label className="block text-sm">
             Gemini API anahtarı (isteğe bağlı)
-            <input type="password" value={apiKey} onChange={event => setApiKey(event.target.value)} autoComplete="off"
-              spellCheck={false} maxLength={160} className={field} aria-describedby="coach-key-note" />
+            <input ref={apiKeyInput} type="password" value={apiKey} onChange={event => setApiKey(event.target.value)} autoComplete="off"
+              spellCheck={false} maxLength={500} className={field} aria-describedby="coach-key-note" />
             <span id="coach-key-note" className="mt-1 block text-xs text-slate-300">
               Anahtar kaydedilmez ve pencere kapanınca temizlenir. İstekler kendi Gemini kotanı kullanır.
             </span>

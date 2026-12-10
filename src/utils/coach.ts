@@ -11,16 +11,29 @@ export async function requestCoach(operation: string, body: object, personalKey?
       body: JSON.stringify(body),
       cache: 'no-store',
       redirect: 'error',
-      signal: AbortSignal.timeout(22000),
+      signal: AbortSignal.timeout(39000),
     });
   } catch {
     throw new Error('Gemini zamanında yanıt vermedi veya bağlantı kurulamadı.');
   }
   if (!response.ok) {
-    if (personalKey && [400, 401, 403].includes(response.status)) {
-      throw new Error('Gemini anahtarı geçersiz veya bu proje için erişim kapalı.');
+    if (personalKey) {
+      const { error } = await response.json().catch(() => ({}));
+      const explanations: Record<string, string> = {
+        key_missing: 'Önce kişisel Gemini API anahtarını gir.',
+        key_format: 'Anahtar biçimi okunamadı. AI Studio’daki anahtarı tam olarak kopyala.',
+        key_invalid: 'Google bu anahtarı geçersiz buldu. AI Studio’daki kişisel anahtarı yeniden kopyala.',
+        origin: 'İstek uygulamanın kendi adresinden gelmedi. Zekâ Pro Ligi’nin doğrudan adresini aç.',
+        project_access: 'Google, bu anahtarın Gemini erişimine izin vermedi.',
+        quota: 'Bu Gemini projesinin kullanım sınırına ulaşıldı.',
+        input: 'Sınıf, zorluk veya konu bilgisi okunamadı.',
+        provider_request: 'Google bu isteği kabul etmedi. Başka bir konuyla tekrar dene.',
+        provider_timeout: 'Gemini zamanında yanıt vermedi.',
+        provider_unavailable: 'Gemini hizmeti geçici olarak yanıt vermiyor.',
+        invalid_question: 'Gemini doğrulanabilir bir soru döndürmedi.',
+      };
+      if (typeof error === 'string' && Object.hasOwn(explanations, error)) throw new Error(explanations[error]);
     }
-    if (personalKey && response.status === 429) throw new Error('Bu Gemini projesinin kullanım sınırına ulaşıldı.');
     throw new Error('Gemini bağlantısı kurulamadı.');
   }
   if (!response.headers.get('Content-Type')?.includes('application/json')) throw new Error('Gemini bağlantısı kurulamadı.');
