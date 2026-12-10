@@ -125,7 +125,7 @@ export const ReportsSection: React.FC<ReportsSectionProps> = ({ state, onRestore
         </span>
         <h2 className="text-2xl font-black text-white">Raporlar ve Veri Yedekleme</h2>
         <p className="text-xs text-slate-300 leading-relaxed">
-          Sınıf maçlarını PDF/CSV olarak dışarı aktarın veya tüm platform verilerini tek bir JSON dosyasında yedekleyin.
+          Sınıf maçlarını PDF/CSV olarak dışarı aktarın veya bu tarayıcıdaki sınıf ve lig arşivini JSON dosyasına yedekleyin. Öğrenci hesabındaki çevrimiçi ilerleme bu dosyaya dahil değildir.
         </p>
       </div>
 
@@ -168,7 +168,7 @@ export const ReportsSection: React.FC<ReportsSectionProps> = ({ state, onRestore
             <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-xl">
               💾
             </div>
-            <h3 className="text-sm font-extrabold text-white">Tam Yedek Al</h3>
+            <h3 className="text-sm font-extrabold text-white">Yedek Dosyasını İndir</h3>
             <p className="text-[11px] text-slate-400">Sınıfları, öğrencileri ve ligi JSON yedekle.</p>
           </div>
           <button
@@ -184,7 +184,7 @@ export const ReportsSection: React.FC<ReportsSectionProps> = ({ state, onRestore
             <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center text-xl">
               ♻️
             </div>
-            <h3 className="text-sm font-extrabold text-white">Yedek Yükle</h3>
+            <h3 className="text-sm font-extrabold text-white">Dosyadan Geri Yükle</h3>
             <p className="text-[11px] text-slate-400">Önceden alınmış JSON yedeğini geri yükle.</p>
           </div>
           <label className="w-full text-center py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs cursor-pointer block border border-white/10 transition-colors">
