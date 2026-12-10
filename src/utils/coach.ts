@@ -2,14 +2,28 @@ import type { Question } from '../types';
 import { allQuestions } from './questionsData';
 import { shuffle } from './matchQuestions';
 
-export async function requestCoach(operation: string, body: object) {
-  const response = await fetch('/api/ai/' + operation, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(20000),
-  });
-  if (!response.ok) throw new Error('Gemini bağlantısı kurulamadı.');
+export async function requestCoach(operation: string, body: object, personalKey?: string) {
+  let response: Response;
+  try {
+    response = await fetch(personalKey ? '/api/personal-coach' : '/api/ai/' + operation, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(personalKey ? { 'X-Personal-Gemini-Key': personalKey } : {}) },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(22000),
+    });
+  } catch {
+    throw new Error('Gemini zamanında yanıt vermedi veya bağlantı kurulamadı.');
+  }
+  if (!response.ok) {
+    if (personalKey && [400, 401, 403].includes(response.status)) {
+      throw new Error('Gemini anahtarı geçersiz veya bu proje için erişim kapalı.');
+    }
+    if (personalKey && response.status === 429) throw new Error('Bu Gemini projesinin kullanım sınırına ulaşıldı.');
+    throw new Error('Gemini bağlantısı kurulamadı.');
+  }
+  if (!response.headers.get('Content-Type')?.includes('application/json')) throw new Error('Gemini bağlantısı kurulamadı.');
   return response.json();
 }
 

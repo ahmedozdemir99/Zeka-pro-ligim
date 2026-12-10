@@ -12,6 +12,10 @@ export function AICoachModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
   const [topic, setTopic] = useState('');
   const [difficulty, setDifficulty] = useState<Question['difficulty']>('orta');
   const [gemini, setGemini] = useState<boolean>();
+  const [personalMode, setPersonalMode] = useState(false);
+  const [apiKey, setApiKey] = useState('');
+  const personalKey = apiKey.trim();
+  const canGenerate = personalMode ? Boolean(personalKey) : gemini === true;
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{ question: CoachQuestion; local: boolean }>();
   const [message, setMessage] = useState('');
@@ -19,14 +23,34 @@ export function AICoachModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
   const topics = coachTopics(grade, difficulty);
 
   useEffect(() => {
-    if (!isOpen) return;
-    let active = true;
+    if (!isOpen) {
+      setApiKey('');
+      return;
+    }
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]);
     setGemini(undefined);
-    fetch('/api/ai/status', { signal: AbortSignal.timeout(3500) })
-      .then(response => response.ok ? response.json() : null)
-      .then(status => { if (active) setGemini(status?.available === true); })
-      .catch(() => { if (active) setGemini(false); });
-    return () => { active = false; };
+    setPersonalMode(false);
+    async function status() {
+      const get = async (path: string) => {
+        try {
+          const response = await fetch(path, { signal, cache: 'no-store', redirect: 'error' });
+          if (response.ok && response.headers.get('Content-Type')?.includes('application/json')) return await response.json();
+        } catch { /* The local pool remains available. */ }
+        return null;
+      };
+      const personal = await get('/api/personal-coach');
+      if (controller.signal.aborted) return;
+      if (personal?.mode === 'personal-key') {
+        setPersonalMode(true);
+        setGemini(false);
+        return;
+      }
+      const managed = await get('/api/ai/status');
+      if (!controller.signal.aborted) setGemini(managed?.available === true);
+    }
+    void status();
+    return () => controller.abort();
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -37,15 +61,16 @@ export function AICoachModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
     setResult(undefined);
     setMessage('');
     try {
-      if (gemini === true) {
+      if (canGenerate) {
         try {
-          const question = await requestCoach('generate-question', { grade, topic, difficulty });
+          const question = await requestCoach('generate-question', { grade, topic, difficulty }, personalMode ? personalKey : undefined);
           if (!question?.q || !question?.a || !question?.explanation) throw new Error();
           setResult({ question, local: false });
           sound.playSuccess();
           return;
-        } catch {
-          setMessage('Gemini yanıt vermedi. Uygun soru varsa havuzdan gösteriliyor.');
+        } catch (error) {
+          const hint = personalMode && error instanceof Error ? error.message : 'Gemini yanıt vermedi.';
+          setMessage(hint + ' Uygun soru varsa havuzdan gösteriliyor.');
         }
       }
       const question = localCoachQuestion(grade, difficulty, topic, recent.current);
@@ -74,7 +99,7 @@ export function AICoachModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
           <div>
             <h3 id="coach-title" className="text-lg font-black">Zekâ Koçu</h3>
             <p className="text-sm text-slate-300">
-              {gemini === undefined ? 'Bağlantı kontrol ediliyor…' : gemini ? 'Gemini ile soru oluştur ve çözüm adımlarını incele.' : 'Gemini bağlı değil. Soru havuzundan çözümlü alıştırma seçebilirsin.'}
+              {gemini === undefined ? 'Bağlantı kontrol ediliyor…' : personalMode ? 'Kendi Gemini anahtarınla yeni soru üret, anahtarsız soru havuzunu kullan.' : gemini ? 'Gemini ile soru oluştur ve çözüm adımlarını incele.' : 'Gemini bağlı değil. Soru havuzundan çözümlü alıştırma seçebilirsin.'}
             </p>
           </div>
         </div>
@@ -95,9 +120,17 @@ export function AICoachModal({ isOpen, onClose }: { isOpen: boolean; onClose: ()
               <datalist id="coach-topics">{topics.map(value => <option key={value} value={value} />)}</datalist>
             </label>
           </div>
+          {personalMode && <label className="block text-sm">
+            Gemini API anahtarı (isteğe bağlı)
+            <input type="password" value={apiKey} onChange={event => setApiKey(event.target.value)} autoComplete="off"
+              spellCheck={false} maxLength={160} className={field} aria-describedby="coach-key-note" />
+            <span id="coach-key-note" className="mt-1 block text-xs text-slate-300">
+              Anahtar kaydedilmez ve pencere kapanınca temizlenir. İstekler kendi Gemini kotanı kullanır.
+            </span>
+          </label>}
           <button type="submit" disabled={loading} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-violet-300 px-4 py-2 text-sm font-extrabold text-[#1a1231] hover:bg-violet-200 disabled:opacity-50">
             <Sparkles className="size-4" aria-hidden="true" />
-            {loading ? 'Soru hazırlanıyor…' : gemini ? 'Soru Üret' : 'Havuzdan Soru Seç'}
+            {loading ? 'Soru hazırlanıyor…' : canGenerate ? 'Soru Üret' : 'Havuzdan Soru Seç'}
           </button>
         </form>
         {message && <p role="status" className="text-sm text-amber-200">{message}</p>}
