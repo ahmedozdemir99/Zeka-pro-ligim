@@ -6,7 +6,10 @@ import { courseName, defaults } from '../utils/competition';
 import { AnswerField, CompetitionSettings, Diagram, Timer } from './CompetitionControls';
 
 const legacyEndpoint = 'https://zeka-pro-ligi.ahmedkadiri99-33c.workers.dev';
-const cloudflare = import.meta.env.MODE === 'cloudflare';
+const pagesHost = 'zeka-pro-ligim.pages.dev';
+const hostname = typeof window === 'undefined' ? '' : window.location.hostname;
+const cloudflare = import.meta.env.MODE === 'cloudflare' ||
+  hostname === pagesHost || hostname.endsWith('.' + pagesHost);
 const hostedDuel = cloudflare || import.meta.env.MODE === 'sites';
 const sessionKey = 'zeka-pro-ligim-online-duel';
 const button = 'rounded-xl bg-cyan-200 px-4 py-2.5 text-sm font-bold text-cyan-950 disabled:opacity-50';
