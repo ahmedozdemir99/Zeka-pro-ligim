@@ -28,7 +28,7 @@ async function readInput(request) {
   } finally { reader.releaseLock(); }
 }
 
-export function createPersonalCoach(call = fetch, timeouts = [16000, 16000]) {
+export function createPersonalCoach(call = (url, options) => fetch(url, options), timeouts = [16000, 16000]) {
 return async ({ request }) => {
   if (request.method === 'GET') return reply({ mode: 'personal-key' });
   if (request.method !== 'POST') return reply({ error: 'method' }, 405);
@@ -54,34 +54,31 @@ return async ({ request }) => {
       responseSchema: { type: 'OBJECT', properties: Object.fromEntries(fields.map(field => [field, { type: 'STRING' }])), required: fields },
     },
   });
-  // Older Pages compatibility dates do not expose a signal on incoming requests.
-  const clientSignal = request.signal;
   async function attempt(i) {
-    const deadline = AbortSignal.timeout(timeouts[i]);
-    const signal = clientSignal && typeof AbortSignal.any === 'function' ? AbortSignal.any([clientSignal, deadline]) : deadline;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeouts[i]);
     try {
-      signal.throwIfAborted();
       const response = await call(modelBase + models[i] + ':generateContent', {
-        method: 'POST', redirect: 'error', signal,
+        method: 'POST', redirect: 'error', signal: controller.signal,
         headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key }, body,
       });
       if (retryStatuses.has(response.status)) {
         void response.body?.cancel().catch(() => {});
         return { status: response.status, data: null };
       }
-      const data = await response.json().catch(error => { if (response.ok || clientSignal?.aborted) throw error; return null; });
-      clientSignal?.throwIfAborted();
-      if (response.ok) deadline.throwIfAborted();
+      const data = await response.json().catch(() => null);
+      if (controller.signal.aborted && response.ok) return { status: 504, data: null };
       return { status: response.status, data };
-    } catch (error) {
-      if (!clientSignal?.aborted && deadline.aborted) return { status: 504, data: null };
-      throw error;
+    } catch {
+      return { status: controller.signal.aborted ? 504 : 0, data: null };
+    } finally {
+      clearTimeout(timer);
     }
   }
 
   try {
     let result = await attempt(0);
-    if (retryStatuses.has(result.status) && !clientSignal?.aborted) result = await attempt(1);
+    if ((retryStatuses.has(result.status) || result.status === 0) && !request.signal?.aborted) result = await attempt(1);
     if (result.status !== 200) {
       const details = result.data?.error?.details;
       if (result.status === 401 || (Array.isArray(details) && details.some(d => d?.reason === 'API_KEY_INVALID')))
@@ -90,7 +87,7 @@ return async ({ request }) => {
       if (result.status === 429) return reply({ error: 'quota' }, 429);
       if (result.status === 400) return reply({ error: 'provider_request' }, 400);
       if (result.status === 504) return reply({ error: 'provider_timeout' }, 504);
-      return reply({ error: 'provider_unavailable' }, 502);
+      return reply({ error: 'provider_unavailable', support: result.status || 'connection' }, 502);
     }
     const candidate = result.data?.candidates?.[0];
     if (!candidate || (candidate.finishReason && candidate.finishReason !== 'STOP')) return reply({ error: 'invalid_question' }, 502);
