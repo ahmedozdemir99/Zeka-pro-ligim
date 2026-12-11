@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { turkeyDay } from '../utils/dailyCalendar';
 import { dailyGrades, questionOfDay, readDailyResult, saveDailyResult, type DailyGrade } from '../utils/dailyQuestion';
@@ -44,6 +44,29 @@ function DailyPrompt({ grade, day }: { grade: DailyGrade; day: number }) {
 export function DailyQuestionCard() {
   const [grade, setGrade] = useState<DailyGrade>(5);
   const [day, setDay] = useState(() => turkeyDay());
+  const cardRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    let frame = 0;
+    function openDailyQuestion() {
+      if (window.location.hash !== '#gunun-sorusu') return;
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => {
+        const card = cardRef.current;
+        if (!card || window.location.hash !== '#gunun-sorusu') return;
+        const headerHeight = document.querySelector('header.league-header')?.getBoundingClientRect().height ?? 0;
+        headingRef.current?.focus({ preventScroll: true });
+        const top = Math.max(0, window.scrollY + card.getBoundingClientRect().top - headerHeight - 16);
+        window.scrollTo({ top, behavior: 'instant' });
+      });
+    }
+    openDailyQuestion();
+    window.addEventListener('hashchange', openDailyQuestion);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener('hashchange', openDailyQuestion);
+    };
+  }, []);
   useEffect(() => {
     const refresh = () => setDay(turkeyDay());
     const timer = window.setInterval(refresh, 60_000);
@@ -51,10 +74,10 @@ export function DailyQuestionCard() {
     return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); };
   }, []);
   return (
-    <section id="gunun-sorusu" aria-labelledby="daily-question-title" className="rounded-3xl border border-white/10 bg-[#171f42] p-5 sm:p-6">
+    <section ref={cardRef} id="gunun-sorusu" aria-labelledby="daily-question-title" className="rounded-3xl border border-white/10 bg-[#171f42] p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id="daily-question-title" className="flex items-center gap-2 text-xl font-black sm:text-2xl">
+          <h2 ref={headingRef} tabIndex={-1} id="daily-question-title" className="flex items-center gap-2 text-xl font-black sm:text-2xl">
             <CalendarDays size={20} aria-hidden="true" /> Günün Sorusu
           </h2>
           <p className="mt-1 text-sm text-slate-300">Her gün sınıf düzeyine uygun bir matematik sorusu. Lig puanına etki etmez.</p>
