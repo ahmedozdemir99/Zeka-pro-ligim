@@ -1,5 +1,6 @@
 import { ArrowRight, BookOpen, Flag, Puzzle, Shield, Trophy, User, Users } from 'lucide-react';
 import type { MatchSetup } from '../types';
+import { DailyQuestionCard } from './DailyQuestionCard';
 
 const modes = [
   { id: 'solo', title: 'Hızlı Maç', label: 'Tek oyuncu · 5 soru', description: 'Sınıf seviyeni seç ve tek başına sahaya çık.', icon: User },
@@ -42,6 +43,8 @@ export function HomeSection({ onNavigate, onMatch }: {
           </div>
         </div>
       </section>
+
+      <DailyQuestionCard />
 
       <section aria-labelledby="match-modes-title">
         <h2 id="match-modes-title" className="league-section-title">Maç Modları</h2>
